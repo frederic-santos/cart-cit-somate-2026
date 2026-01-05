@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"/>
+<title>Arbres de décision (conditionnels) avec R</title>
+<meta name="author" content="Frédéric Santos"/>
+<meta name="description" content=""/>
+<meta name="keywords" content=""/>
+<style type="text/css">
+.underline { text-decoration: underline; }
+</style>
+<link rel="stylesheet" href="./reveal.js/dist/reveal.css"/>
+
+<link rel="stylesheet" href="./reveal.js/dist/theme/sky.css" id="theme"/>
+
+<script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/MathJax.js?config=TeX-AMS-MML_HTMLorMML"></script>
+<meta name="description" content="Présentation de Software Heritage.">
+</head>
+<body>
+<div class="reveal">
+<div class="slides">
+<section id="sec-title-slide"><h1 class="title">Arbres de décision (conditionnels) avec R</h1><p class="subtitle">Journée MAD &#x2014; Réseau SO-MATE</p>
+<h2 class="author">Frédéric Santos</h2><h2 class="email"><a href="mailto:frederic.santos@u-bordeaux.fr">frederic.santos@u-bordeaux.fr</a></h2><h2 class="date">6 janvier 2026</h2>
+</section>
+<section>
+<section id="slide-org169fb20">
+<h2 id="org169fb20"><span class="section-number-2">1.</span> Programme de la matinée</h2>
+<ul>
+<li>Principe général d&rsquo;un arbre de décision</li>
+<li>Les différents algorithmes classiques (CART, CHAID, &#x2026;)</li>
+<li>Les arbres d&rsquo;inférence conditionnelle</li>
+<li>Forêts d&rsquo;arbres décisionnels</li>
+
+</ul>
+</section>
+</section>
+<section>
+<section id="slide-orgbfe39f2">
+<h2 id="orgbfe39f2"><span class="section-number-2">2.</span> Arbres de décision : principes généraux</h2>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<p>
+L&rsquo;arbre de décision est un outil relativement récent (1984 pour l&rsquo;algorithme le plus utilisé, CART) d&rsquo;exploration des données et de prédiction. 
+</p>
+
+<p>
+Il peut servir à expliquer une variable qualitative (on parle alors d&rsquo;<i>arbre de classification</i>) ou quantitative (<i>arbre de régression</i>).
+</p>
+</div>
+</section>
+</section>
+<section>
+<section id="slide-orgaca5c60">
+<h3 id="orgaca5c60"><span class="section-number-3">2.1.</span> Avantages</h3>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<p>
+Par rapport à d&rsquo;autres méthodes classiques (SVM, analyse factorielle discriminante, réseau de neurones, etc.), l&rsquo;arbre de décision possède de nombreux avantages : 
+</p>
+
+<ul>
+<li>un arbre de décision est <b>très simple à interpréter</b>, et fournit une <b>représentation graphique</b> parlante ;</li>
+<li>les données d&rsquo;entrée peuvent être <b>de types mixtes</b> ;</li>
+<li>gestion efficace de la <b>non-linéarité</b> et des interactions complexes entre variables ;</li>
+<li>la <b>sélection des meilleures variables</b> est au coeur de l&rsquo;algorithme (donc très adapté au cas \(p > n\)) ;</li>
+<li>les <b>données manquantes</b> sont gérées nativement.</li>
+
+</ul>
+</div>
+</section>
+</section>
+<section>
+<section id="slide-orgcd2651d">
+<h3 id="orgcd2651d"><span class="section-number-3">2.2.</span> Inconvénients</h3>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<p>
+Il y a néanmoins quelques désavantages : 
+</p>
+
+<ul>
+<li>en présence de données &laquo;&nbsp;idéales&nbsp;&raquo;, moindres capacités prédictives que des méthodes d&rsquo;apprentissage classiques ;</li>
+<li>instabilité et manque de robustesse, notamment dans le cas de petits effectifs ;</li>
+<li>lorsque la relation entre la variable réponse et les variables explicatives est très simple (e.g., une combinaison linéaire, sans interactions complexes), un arbre de régression est souvent moins performant et moins réaliste qu&rsquo;une simple régression linéaire.</li>
+
+</ul>
+
+<p>
+En pratique, un arbre de décision est donc surtout un outil exploratoire ou descriptif, ou un outil décisionnel &laquo;&nbsp;tout-terrain&nbsp;&raquo; lorsqu&rsquo;on doit faire de la prévision avec des données de mauvaise qualité (ou de très grande dimension).
+</p>
+</div>
+</section>
+</section>
+<section>
+<section id="slide-org3c3b100">
+<h2 id="org3c3b100"><span class="section-number-2">3.</span> L&rsquo;algorithme CART</h2>
+
+<div id="org66c9d73" class="figure">
+<p><img src="./figures/cart_classif.png" alt="cart_classif.png" />
+</p>
+<p><span class="figure-number">Figure&nbsp;1&nbsp;: </span>Un exemple d&rsquo;arbre de décision avec R</p>
+</div>
+</section>
+</section>
+<section>
+<section id="slide-org7676cc8">
+<h3 id="org7676cc8"><span class="section-number-3">3.1.</span> Comment faire pousser un arbre ?</h3>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<p>
+Quelques éléments de notation pour ce qui suit :
+</p>
+
+<ul>
+<li>Supposons que nous avons \(n\) individus décrits par \(p\) variables.</li>
+<li>\(Y\) est la variable à expliquer, et les variables explicatives sont notées \(X_1, \dots, X_p\).</li>
+
+</ul>
+</div>
+</section>
+<section id="slide-org3d8640b">
+<h4 id="org3d8640b"><span class="section-number-4">3.1.1.</span> Idée générale</h4>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<p>
+L&rsquo;algorithme CART (<a href="#citeproc_bib_item_1">Breiman et al., 1984</a>) fonctionne selon un principe de <i>partitionnement binaire récursif</i> : le but est d&rsquo;obtenir des groupes d&rsquo;individus aussi homogènes que possible (par rapport à \(Y\)), en posant une succession de questions binaires (oui / non) relatives aux variables explicatives.
+</p>
+
+<p>
+Une fois ces groupes (ce partitionnement) obtenus, un modèle simple est construit à l&rsquo;intérieur de chacun d&rsquo;entre eux.
+</p>
+</div>
+</section>
+<section id="slide-org63732e5">
+<h4 id="org63732e5"><span class="section-number-4">3.1.2.</span> Formulation informelle de l&rsquo;algorithme</h4>
+<ul>
+<li>Un arbre part de sa <i>racine</i>, qui contient tous les individus.</li>
+<li>Une première question portant sur l&rsquo;une des variables \(X_i\) sépare les individus en <i>deux</i> groupes : cette question est choisie de façon à obtenir les groupes les plus &laquo;&nbsp;purs&nbsp;&raquo;  (i.e., homogènes en leur sein, et bien différents l&rsquo;un de l&rsquo;autre).</li>
+<li>Chacun de ces deux groupes peut à son tour être séparé en deux, en choisissant la meilleure question possible pour chacun d&rsquo;entre eux. Le processus est répété récursivement.</li>
+<li>Lorsque certains <i>critères d&rsquo;arrêt</i> sont atteints, le processus se termine, et les groupes finaux obtenus constituent les <i>feuilles</i> de l&rsquo;arbre.</li>
+<li>Un modèle simple est construit <i>pour chacune de ces feuilles</i> afin d&rsquo;expliquer \(Y\).</li>
+
+</ul>
+</section>
+<section id="slide-org4fcb9d2">
+<h4 id="org4fcb9d2"><span class="section-number-4">3.1.3.</span> Des questions en suspens</h4>
+<p>
+Ce descriptif de l&rsquo;algorithme laisse pour l&rsquo;instant trois grandes questions en suspens :
+</p>
+
+<ol>
+<li>Comment sont choisies, à chaque noeud, les &laquo;&nbsp;meilleures questions possibles&nbsp;&raquo; créant deux nouveaux sous-groupes d&rsquo;individus ?</li>
+<li>Quand et comment l&rsquo;algorithme s&rsquo;arrête-t-il ?</li>
+<li>Une fois les groupes d&rsquo;individus constitués, que contiennent les feuilles terminales ?</li>
+
+</ol>
+</section>
+</section>
+<section>
+<section id="slide-orga55ddc7">
+<h3 id="orga55ddc7"><span class="section-number-3">3.2.</span> Arbres de régression</h3>
+<div class="outline-text-3" id="text-3-2">
+</div>
+</section>
+<section id="slide-org4fdc887">
+<h4 id="org4fdc887"><span class="section-number-4">3.2.1.</span> Exemple introductif : présentation des données</h4>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<p>
+Supposons que l&rsquo;on veuille expliquer le prix d&rsquo;une voiture (variable continue exprimée en milliers de dollars) en fonction de deux variables continues : sa puissance exprimée en chevaux (<code>HP</code>, <i>horsepower</i>), et le diamètre des roues exprimé en pouces (<code>Wheel.base</code>).
+</p>
+
+<div class="org-src-container">
+
+<pre  class="src src-R"   ><code trim><span style="color: #673AB7;">library</span>(dplyr)
+<span style="color: #673AB7;">library</span>(rpart)
+<span style="color: #263238; font-weight: bold;">data</span>(car90)
+<span style="color: #263238; font-weight: bold;">head</span>(<span style="color: #263238; font-weight: bold;">select</span>(car90, Price, HP, Wheel.base))
+</code></pre>
+</div>
+
+<table border="2" cellspacing="0" cellpadding="6" rules="groups" frame="hsides">
+
+
+<colgroup>
+<col  class="org-left" />
+
+<col  class="org-right" />
+
+<col  class="org-right" />
+
+<col  class="org-right" />
+</colgroup>
+<thead>
+<tr>
+<th scope="col" class="org-left">&#xa0;</th>
+<th scope="col" class="org-right">Price</th>
+<th scope="col" class="org-right">HP</th>
+<th scope="col" class="org-right">Wheel.base</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="org-left">Acura Integra</td>
+<td class="org-right">11950</td>
+<td class="org-right">130</td>
+<td class="org-right">102</td>
+</tr>
+
+<tr>
+<td class="org-left">Acura Legend</td>
+<td class="org-right">24760</td>
+<td class="org-right">160</td>
+<td class="org-right">109</td>
+</tr>
+
+<tr>
+<td class="org-left">Audi 100</td>
+<td class="org-right">26900</td>
+<td class="org-right">130</td>
+<td class="org-right">106</td>
+</tr>
+
+<tr>
+<td class="org-left">Audi 80</td>
+<td class="org-right">18900</td>
+<td class="org-right">108</td>
+<td class="org-right">100</td>
+</tr>
+
+<tr>
+<td class="org-left">BMW 325i</td>
+<td class="org-right">24650</td>
+<td class="org-right">168</td>
+<td class="org-right">101</td>
+</tr>
+
+<tr>
+<td class="org-left">BMW 535i</td>
+<td class="org-right">33200</td>
+<td class="org-right">208</td>
+<td class="org-right">109</td>
+</tr>
+</tbody>
+</table>
+
+</div>
+</section>
+<section id="slide-org31b6935">
+<h4 id="org31b6935"><span class="section-number-4">3.2.2.</span> Une première exploration des données</h4>
+<p>
+On représente ci-dessous le lien entre le prix des voitures et ces deux variables :
+</p>
+
+<div class="org-src-container">
+
+<pre  class="src src-R"   ><code trim><span style="color: #90A4AE;">## </span><span style="color: #90A4AE;">Repr&#233;sentation du prix en fonction des caract&#233;ristiques :
+</span><span style="color: #673AB7;">library</span>(ggplot2)
+<span style="color: #263238; font-weight: bold;">ggplot</span>(car90, <span style="color: #263238; font-weight: bold;">aes</span>(x=HP, y=Wheel.base, size=Price, color=Price)) +
+    <span style="color: #263238; font-weight: bold;">geom_point</span>() +
+    <span style="color: #263238; font-weight: bold;">theme_bw</span>(base_size = <span style="color: #673AB7;">16</span>) +
+    <span style="color: #263238; font-weight: bold;">guides</span>(size = <span style="color: #90A4AE;">"none"</span>)
+</code></pre>
+</div>
+
+
+<div id="orgb0398d8" class="figure">
+<p><img src="./figures/biplot_cars.png" alt="biplot_cars.png" />
+</p>
+<p><span class="figure-number">Figure&nbsp;2&nbsp;: </span>Représentation du lien entre les caractéristiques et le prix des voitures.</p>
+</div>
+</section>
+<section id="slide-orgb65e5f0">
+<h4 id="orgb65e5f0"><span class="section-number-4">3.2.3.</span> L&rsquo;arbre de régression pour les données <code>car90</code></h4>
+<p>
+L&rsquo;arbre va créer une partition constituée de paquets de véhicules homogènes :
+</p>
+
+<div class="org-src-container">
+
+<pre  class="src src-R"   ><code trim><span style="color: #673AB7;">library</span>(rpart.plot)
+arbre1 <span style="color: #673AB7;">&lt;-</span> <span style="color: #263238; font-weight: bold;">rpart</span>(Price ~ HP + Wheel.base, data = car90)
+<span style="color: #263238; font-weight: bold;">rpart.plot</span>(arbre1, digits = -<span style="color: #673AB7;">1</span>, extra = <span style="color: #673AB7;">1</span>)
+</code></pre>
+</div>
+
+
+<div id="org6358a0f" class="figure">
+<p><img src="./figures/rpart_cars.png" alt="rpart_cars.png" />
+</p>
+<p><span class="figure-number">Figure&nbsp;3&nbsp;: </span>Arbre de régression (non élagué, obtenu par défaut).</p>
+</div>
+</section>
+<section id="slide-org242082e">
+<h4 id="org242082e"><span class="section-number-4">3.2.4.</span> Le partionnement récursif : deux points de vue équivalents</h4>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<p>
+L&rsquo;arbre de régression opère en fait le découpage suivant sur le nuage de points :
+</p>
+</div>
+
+
+<div id="org6a0321f" class="figure">
+<p><img src="./figures/decoup_biplot_cars.png" alt="decoup_biplot_cars.png" />
+</p>
+<p><span class="figure-number">Figure&nbsp;4&nbsp;: </span>Un point de vue équivalent à la Figure <a href="#/slide-org6358a0f">3</a>.</p>
+</div>
+
+<div class="column" style="float:left; text-align:left; width: 100%">
+<p>
+Mais la représentation par un arbre se généralise aisément à une situation où l&rsquo;on dispose de très nombreuses variables explicatives, alors qu&rsquo;il ne sera pas possible de généraliser la représentation ci-dessus si on travaille en dimension supérieure à 2.
+</p>
+</div>
+</section>
+</section>
+<section>
+<section id="slide-org48c04ed">
+<h3 id="org48c04ed"><span class="section-number-3">3.3.</span> Détails algorithmiques</h3>
+<div class="outline-text-3" id="text-3-3">
+</div>
+</section>
+<section id="slide-org53e6786">
+<h4 id="org53e6786"><span class="section-number-4">3.3.1.</span> Que contiennent les feuilles terminales ?</h4>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<p>
+Supposons que l&rsquo;arbre a été construit et fixé à une taille convenable. Quelle valeur peut-on attribuer à chaque feuille ?
+</p>
+
+<p>
+Comme les feuilles sont supposées homogènes (en termes de la variable réponse \(Y\)), on fait généralement le choix d&rsquo;un simple ajustement par une constante, qui est la moyenne de la variable réponse pour les individus appartenant à cette feuille.
+</p>
+
+<p>
+Cette stratégie est mathématiquement optimale si on souhaite affecter une valeur constante à chaque feuille (au sens où la moyenne est la constante qui minimise l&rsquo;erreur du modèle au sein de chaque feuille).
+</p>
+</div>
+</section>
+<section id="slide-org98f71d6">
+<h4 id="org98f71d6"><span class="section-number-4">3.3.2.</span> Comment sont créés les noeuds ? (1)</h4>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<p>
+Lorsqu&rsquo;on se place à un certain noeud de l&rsquo;arbre, la séparation en deux branches en fonction d&rsquo;une certaine variable \(X_j\) est de la forme suivante :
+</p>
+
+<ul>
+<li><b>si \(X_j\) est numérique</b> : le critère porte sur un certain seuil \(s\). Les individus vérifiant \(X_j < s\) sont envoyés à gauche, et les individus vérifiant \(X_j \geq s\) sont envoyés à droite ;</li>
+<li><b>si \(X_j\) est qualitative</b> : le critère porte sur un certain sous-ensemble \(\mathcal{I}\) des modalités de cette variable. Les individus possédant l&rsquo;une des modalités présentes dans \(\mathcal{I}\) sont envoyés à gauche, les autres à droite.</li>
+
+</ul>
+</div>
+</section>
+<section id="slide-orgd8b2bd2">
+<h4 id="orgd8b2bd2"><span class="section-number-4">3.3.3.</span> Comment sont créés les noeuds ? (2)</h4>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<p>
+<b>Critère mathématique</b>
+</p>
+
+<p>
+L&rsquo;idée est de trouver la variable \(X_j\) et le seuil \(s\) qui permettent de maximiser la variance inter-groupes lors de cette séparation en deux branches (et donc de minimiser la variance intra-groupe, cf. théorème de Huygens).
+</p>
+
+<p>
+Lorsqu&rsquo;on sépare un noeud \(t\) en deux noeuds \(t_L\) et \(t_R\), on souhaite donc maximiser la quantité suivante (<a href="#citeproc_bib_item_3">Genuer &#38; Poggi, 2020</a>) :
+</p>
+
+<p>
+\[ V(t) - \left( \frac{\# t_L}{\# t} \, V(t_L) + \frac{\# t_R}{\# t} \, V(t_R) \right) \]
+</p>
+
+<p>
+où pour un noeud \(t\), on note \(V(t) = \frac{1}{\# t} \sum_{i : x_i \in t} (y_i - \bar{y_t})^2\) la variance de la variable réponse pour les observations appartenant à ce noeud.
+</p>
+</div>
+</section>
+<section id="slide-orgf3a2ad5">
+<h4 id="orgf3a2ad5"><span class="section-number-4">3.3.4.</span> Comment sont créés les noeuds ? (3)</h4>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<p>
+<b>Mais comment trouver la bonne variable \(X_j\) et le bon seuil \(s\) ?</b>
+</p>
+
+<p>
+Pour cela, l&rsquo;algorithme procède par force brute : il teste toutes les séparations possibles (i.e., tous les seuils \(s\) possibles pour toutes les variables numériques, et tous les sous-ensembles \(I\) pour toutes les variables qualitatives). 
+</p>
+
+<p>
+À l&rsquo;issue de cette exploration exhaustive des séparations possibles, l&rsquo;algorithme retient la séparation offrant le meilleur gain d&rsquo;information.
+</p>
+</div>
+</section>
+<section id="slide-org5fe613e">
+<h4 id="org5fe613e"><span class="section-number-4">3.3.5.</span> Élagage d&rsquo;un arbre (1)</h4>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<p>
+À quel moment le processus récursif s&rsquo;arrête-t-il ? Un arbre doit être arrêté lorsqu&rsquo;il atteint une taille optimale :
+</p>
+
+<ul>
+<li>un arbre comportant trop de feuilles serait victime de <i>surajustement</i> ;</li>
+<li>un arbre comportant trop peu de feuilles manquerait de pouvoir explicatif et prédictif.</li>
+
+</ul>
+
+<p>
+Il faut donc rechercher le nombre de feuilles réalisant le meilleur compromis entre ces deux extrêmes.
+</p>
+</div>
+</section>
+<section id="slide-orgdb61bb2">
+<h4 id="orgdb61bb2"><span class="section-number-4">3.3.6.</span> Élagage d&rsquo;un arbre (2)</h4>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<p>
+<b>Quelques critères d&rsquo;arrêt possibles :</b>
+</p>
+
+<ol>
+<li>Obliger chaque feuille terminale à contenir un <b>nombre minimal d&rsquo;individus</b> (si une division supplémentaire doit entraîner l&rsquo;obtention de feuilles contenant trop peu d&rsquo;individus, le processus s&rsquo;arrête).</li>
+<li>Variante : ne plus tenter de division supplémentaire lorsqu&rsquo;un noeud contient moins d&rsquo;un certain nombre d&rsquo;individus.</li>
+<li>Interrompre le processus lorsqu&rsquo;une division supplémentaire n&rsquo;aboutirait pas à une diminution &laquo;&nbsp;sensible&nbsp;&raquo; (p. ex. fixée à l&rsquo;avance) de l&rsquo;erreur du modèle.</li>
+<li>Retenir le nombre de feuilles permettant de minimiser l&rsquo;erreur de prédiction en validation croisée (sur un autre jeu de données de validation, ou en <i>leave-one-out cross validation</i> dans les données d&rsquo;apprentissage).</li>
+
+</ol>
+
+<p>
+Le principe général est souvent de donner, pour les critères 1 à 2, des valeurs aboutissant à un arbre contenant probablement un peu trop de feuilles. Ce sera alors le critère 4 (la sélection selon la capacité prédictive estimée en validation croisée) qui permettra l&rsquo;<i>élagage</i> de l&rsquo;arbre à la taille optimale.
+</p>
+</div>
+</section>
+<section id="slide-org1f0ae65">
+<h4 id="org1f0ae65"><span class="section-number-4">3.3.7.</span> Application avec R (1)</h4>
+<p>
+On commence usuellement par construire <b>un arbre volontairement trop grand</b> :
+</p>
+
+<div class="org-src-container">
+
+<pre  class="src src-R"   ><code trim><span style="color: #90A4AE;">## </span><span style="color: #90A4AE;">Construire un arbre basique pour expliquer le prix :
+</span>arbre1 <span style="color: #673AB7;">&lt;-</span> <span style="color: #263238; font-weight: bold;">rpart</span>(Price ~ HP + Wheel.base, data = car90, cp = <span style="color: #673AB7;">0</span>)
+<span style="color: #263238; font-weight: bold;">rpart.plot</span>(arbre1, digits = -<span style="color: #673AB7;">3</span>, extra = <span style="color: #673AB7;">1</span>)
+</code></pre>
+</div>
+
+
+<div id="org7f33a75" class="figure">
+<p><img src="./figures/arbre_non_elague.png" alt="arbre_non_elague.png" />
+</p>
+<p><span class="figure-number">Figure&nbsp;5&nbsp;: </span>Arbre de régression (quasi-) maximal, à élaguer.</p>
+</div>
+</section>
+<section id="slide-org45ba803">
+<h4 id="org45ba803"><span class="section-number-4">3.3.8.</span> Application avec R (2)</h4>
+<p>
+On procède ensuite à l&rsquo;<b>élagage de l&rsquo;arbre maximal</b> par validation croisée : 
+</p>
+
+<div class="org-src-container">
+
+<pre  class="src src-R"   ><code trim><span style="color: #90A4AE;">## </span><span style="color: #90A4AE;">Recherche de la taille optimale par LOOCV :
+</span>arbre2 <span style="color: #673AB7;">&lt;-</span> <span style="color: #263238; font-weight: bold;">rpart</span>(
+    formula = Price ~ HP + Wheel.base,
+    data = car90,
+    cp = <span style="color: #673AB7;">0</span>,
+    xval = <span style="color: #263238; font-weight: bold;">nrow</span>(car90) <span style="color: #90A4AE;"># </span><span style="color: #90A4AE;">effectuer une LOOCV
+</span>)
+<span style="color: #263238; font-weight: bold;">plotcp</span>(arbre2)
+</code></pre>
+</div>
+
+
+<div id="org980e4cf" class="figure">
+<p><img src="./figures/loocv_cars.png" alt="loocv_cars.png" />
+</p>
+<p><span class="figure-number">Figure&nbsp;6&nbsp;: </span>Erreur obtenue en fonction de la taille de l&rsquo;arbre.</p>
+</div>
+</section>
+<section id="slide-org82e8033">
+<h4 id="org82e8033"><span class="section-number-4">3.3.9.</span> Application avec R (3)</h4>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<p>
+Lors de l&rsquo;élagage, on recherche par LOOCV (l&rsquo;argument argument <code>xval</code> doit alors être égal au nombre d&rsquo;individus) la coupure optimale que l&rsquo;on peut effectuer sur l&rsquo;<code>arbre1</code> (i.e., l&rsquo;arbre &laquo;&nbsp;maximal&nbsp;&raquo;).
+</p>
+
+<p>
+La fonction <code>plotcp()</code> trace un <i>graphique de complexité</i> (Fig. <a href="#/slide-org980e4cf">6</a>), donnant l&rsquo;erreur relative commise en fonction du nombre de feuilles terminales.
+</p>
+</div>
+</section>
+<section id="slide-org9d51d62">
+<h4 id="org9d51d62"><span class="section-number-4">3.3.10.</span> Application avec R (4)</h4>
+<p>
+On peut alors <b>construire l&rsquo;arbre optimal</b>. On élague l&rsquo;<code>arbre2</code> avec <code>prune()</code> :
+</p>
+
+<div class="org-src-container">
+
+<pre  class="src src-R"   ><code trim><span style="color: #90A4AE;">## </span><span style="color: #90A4AE;">&#201;lagage de l'arbre &#224; une taille optimale :
+</span>arbre3 <span style="color: #673AB7;">&lt;-</span> <span style="color: #263238; font-weight: bold;">prune</span>(arbre2, cp = <span style="color: #673AB7;">0.045</span>)
+<span style="color: #263238; font-weight: bold;">rpart.plot</span>(arbre3, extra = <span style="color: #673AB7;">1</span>, digits = -<span style="color: #673AB7;">3</span>)
+</code></pre>
+</div>
+
+
+<div id="org2f1936f" class="figure">
+<p><img src="./figures/arbre_elague.png" alt="arbre_elague.png" />
+</p>
+<p><span class="figure-number">Figure&nbsp;7&nbsp;: </span>Arbre optimal (au sens de la LOOCV).</p>
+</div>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<p>
+Cet arbre diffère légèrement de l&rsquo;arbre obtenu avec les paramètres par défaut (<code>arbre1</code>), qui possédait 6 feuilles terminales.
+</p>
+</div>
+</section>
+</section>
+<section>
+<section id="slide-orga3d8786">
+<h3 id="orga3d8786"><span class="section-number-3">3.4.</span> Gestion des données manquantes</h3>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<p>
+Quand une variable \(Z\) a été retenue pour créer un noeud, on opère une partition (en deux groupes) des individus en fonction des valeurs qu&rsquo;ils prennent pour cette variable.
+</p>
+
+<p>
+Si une autre variable \(Z_1\) du jeu de données permet de définir sensiblement la même partition (i.e., les deux mêmes sous-groupes), on dit alors que \(Z_1\) est une <i>variable substitut</i> à \(Z\).
+</p>
+
+<p>
+Ainsi, pour chaque noeud de l&rsquo;arbre, on forme une liste des meilleures variables substituts. Si un individu donné (notamment s&rsquo;il s&rsquo;agit d&rsquo;un nouvel individu à prédire) possède une valeur manquante pour une variable apparaissant sur l&rsquo;arbre, on utilise alors à la place une variable substitut.
+</p>
+</div>
+</section>
+</section>
+<section>
+<section id="slide-org434ffc6">
+<h3 id="org434ffc6"><span class="section-number-3">3.5.</span> Arbre de classification</h3>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<p>
+Tout ce qui précède reste vrai si la variable réponse \(Y\) est catégorielle. On a uniquement deux adaptations :
+</p>
+
+<ol>
+<li><b>Critère mathématique pour trouver la meilleure partition à chaque noeud</b> : au lieu de minimiser la variance intra-groupe (qui n&rsquo;aurait pas de sens ici), on utilise en général plutôt l&rsquo;indice de Gini.</li>
+<li><b>Élagage</b> : on cherche en général à minimiser le taux de mauvais classement en LOOCV.</li>
+
+</ol>
+</div>
+</section>
+</section>
+<section>
+<section id="slide-orgbac0377">
+<h2 id="orgbac0377"><span class="section-number-2">4.</span> Autres algorithmes</h2>
+<div class="outline-text-2" id="text-4">
+</div>
+</section>
+</section>
+<section>
+<section id="slide-orge8f39e7">
+<h3 id="orge8f39e7"><span class="section-number-3">4.1.</span> CHAID</h3>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<p>
+Une alternative populaire lorsque l&rsquo;on travaille essentiellement avec des données catégorielles est CHAID, basée sur des tests du \(\chi^2\). Deux grandes différences avec CART :
+</p>
+
+<ol>
+<li>Le partitionnement n&rsquo;est plus binaire : chaque noeud peut donner naissance à une division en trois nouvelles feuilles, ou encore davantage !</li>
+<li>La meilleure variable pour chaque noeud est choisie en calculant des statistiques du \(\chi^2\) entre chacun des prédicteurs et la variable réponse. La variable avec la <i>p</i>-valeur la plus faible l&rsquo;emporte.</li>
+
+</ol>
+</div>
+</section>
+</section>
+<section>
+<section id="slide-org9783103">
+<h3 id="org9783103"><span class="section-number-3">4.2.</span> Encore beaucoup d&rsquo;alternatives !</h3>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<p>
+Il existe de nombreux autres algorithmes : C4.5, QUEST, CRUISE, CTREE, etc.
+</p>
+
+<p>
+Ils peuvent donner des résultats très différents pour un même problème, comme on peut le voir ci-dessous (image extraite de Loh (<a href="#citeproc_bib_item_6">2014</a>)).
+</p>
+
+
+<div id="orgbc46fbe" class="figure">
+<p><img src="./figures/comparaisons_loh2014.png" alt="comparaisons_loh2014.png" />
+</p>
+<p><span class="figure-number">Figure&nbsp;8&nbsp;: </span>Différents algorithmes d&rsquo;arbre appliqués au même jeu de données.</p>
+</div>
+</section>
+</section>
+<section>
+<section id="slide-orgd12c9b1">
+<h2 id="orgd12c9b1"><span class="section-number-2">5.</span> Arbres d&rsquo;inférence conditionnelle</h2>
+<div class="outline-text-2" id="text-5">
+</div>
+</section>
+</section>
+<section>
+<section id="slide-org7d370f3">
+<h3 id="org7d370f3"><span class="section-number-3">5.1.</span> Une alternative importante</h3>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<p>
+Les CIT (<i>conditional inference trees</i>) sont une alternative intéressante à l&rsquo;algorithme historique CART. Les points communs restent nombreux :
+</p>
+
+<ul>
+<li>partitionnement récursif <i>binaire</i> ;</li>
+<li>données mixtes autorisées ;</li>
+<li>très bien adaptés aux situations &laquo;&nbsp;\(p \geq n\)&nbsp;&raquo; et à l&rsquo;inter-corrélation des prédicteurs ;</li>
+<li>pas d&rsquo;hypothèses sur la distribution des variables.</li>
+
+</ul>
+
+<p>
+Pour une bonne introduction, voir par exemple Levshina (<a href="#citeproc_bib_item_5">2020</a>).
+</p>
+</div>
+</section>
+</section>
+<section>
+<section id="slide-org7ff2618">
+<h3 id="org7ff2618"><span class="section-number-3">5.2.</span> Un algorithme basé sur des <i>p</i>-valeurs</h3>
+<div class="outline-text-3" id="text-5-2">
+</div>
+</section>
+<section id="slide-org992c428">
+<h4 id="org992c428"><span class="section-number-4">5.2.1.</span> Idée générale</h4>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<p>
+Un peu comme pour l&rsquo;algorithme CHAID, les CIT sont basés sur une série de tests d&rsquo;hypothèses.
+</p>
+
+<ul>
+<li><b>Pour chaque variable explicative \(X\)</b>, l&rsquo;hypothèse nulle est que la distribution (marginale) \(D(Y)\) de la variable réponse est identique à la distribution conditionnelle \(D(Y|X)\).</li>
+<li><b>En globalité</b>, l&rsquo;hypothèse nulle totale est que cette indépendance est vraie pour toutes les variables.</li>
+
+</ul>
+
+<p>
+Pour tester ces hypothèses, on effectue des permutations de la variable réponse \(Y\).
+</p>
+
+<ul>
+<li>Si l&rsquo;hypothèse nulle est vraie, alors cela &laquo;&nbsp;ne doit rien changer&nbsp;&raquo; : l&rsquo;association entre \(X\) et \(Y\) sera du même ordre de grandeur avant et après permutation.</li>
+<li>Au contraire, si la mesure d&rsquo;association chute drastiquement après permutation, on a alors mis un lien en évidence entre \(X\) et \(Y\).</li>
+
+</ul>
+</div>
+</section>
+<section id="slide-org5262aad">
+<h4 id="org5262aad"><span class="section-number-4">5.2.2.</span> Quelques détails</h4>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<ul>
+<li>La mesure d&rsquo;association par défaut est notée \(c_\text{quad}\), et elle est mathématiquement assez complexe. Pour des détails techniques, voir Hothorn et al. (<a href="#citeproc_bib_item_4">2006</a>).</li>
+
+<li>Plutôt que de retenir la meilleure variable en fonction de la valeur de \(c_\text{quad}\), on les trie en fonction de la <i>p</i>-valeur associée.</li>
+
+<li>Avantage très conséquent : lorsque plus aucune <i>p</i>-valeur n&rsquo;est significative, l&rsquo;algorithme s&rsquo;arrête et l&rsquo;arbre ne &laquo;&nbsp;pousse&nbsp;&raquo; plus. <b>Il n&rsquo;y a plus besoin d&rsquo;élagage</b> !</li>
+
+</ul>
+</div>
+</section>
+<section id="slide-org8b784e4">
+<h4 id="org8b784e4"><span class="section-number-4">5.2.3.</span> Autres différences notables avec CART</h4>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<p>
+Outre les différences déjà signalées, l&rsquo;algorithme des CIT se distingue de CART par un point important :
+</p>
+
+<ul>
+<li>CIT sélectionne d&rsquo;abord la meilleure variable grâce à une <i>p</i>-valeur, puis sélectionne ensuite le seuil \(s\) ou le sous-ensemble de modalités \(I\) <b>dans un second temps</b> pour créer la meilleure division à partir de cette variable.</li>
+<li>Au contraire, CART ne sépare pas ces deux étapes, mais les effectue simultanément, en parcourant tout à la fois les combinaisons de variables et de seuils. Cela peut introduire une &laquo;&nbsp;différence de traitement&nbsp;&raquo; entre les variables : les variables ayant beaucoup de valeurs différentes sont donc regardées &laquo;&nbsp;plus souvent&nbsp;&raquo; que celles en ayant peu. Ce n&rsquo;est pas le cas pour les CIT.</li>
+
+</ul>
+</div>
+</section>
+</section>
+<section>
+<section id="slide-orgb326669">
+<h3 id="orgb326669"><span class="section-number-3">5.3.</span> Mise en pratique avec R</h3>
+<div class="org-src-container">
+
+<pre  class="src src-R"   ><code trim><span style="color: #673AB7;">library</span>(palmerpenguins)
+<span style="color: #673AB7;">library</span>(partykit)
+cit <span style="color: #673AB7;">&lt;-</span> <span style="color: #263238; font-weight: bold;">ctree</span>(species ~ ., data = penguins)
+<span style="color: #263238; font-weight: bold;">plot</span>(cit)
+</code></pre>
+</div>
+
+
+<div id="orgc9d4b1f" class="figure">
+<p><img src="./figures/ctree.png" alt="ctree.png" />
+</p>
+<p><span class="figure-number">Figure&nbsp;9&nbsp;: </span>Exemple d&rsquo;arbre d&rsquo;inférence conditionnel.</p>
+</div>
+
+<div class="column" style="float:left; text-align:left; width: 100%">
+<p>
+Pour changer un peu : voici l&rsquo;arbre de classification obtenu pour prédire l&rsquo;espèce des manchots dans le jeu de données <code>penguins</code>.
+</p>
+</div>
+</section>
+</section>
+<section>
+<section id="slide-org81714bc">
+<h2 id="org81714bc"><span class="section-number-2">6.</span> Forêts aléatoires</h2>
+
+<div id="org52679ae" class="figure">
+<p><img src="./figures/rf-concept.png" alt="rf-concept.png" />
+</p>
+<p><span class="figure-number">Figure&nbsp;10&nbsp;: </span>Principe d&rsquo;une forêt aléatoire. [<a href="https://eol.pages.cms.hu-berlin.de/geo_rs/S08_Image_classification2.html">Source</a></p>
+</div>
+</section>
+</section>
+<section>
+<section id="slide-org9107ce4">
+<h3 id="org9107ce4"><span class="section-number-3">6.1.</span> Principe général</h3>
+<div class="outline-text-3" id="text-6-1">
+</div>
+</section>
+<section id="slide-orgbf1fd37">
+<h4 id="orgbf1fd37"><span class="section-number-4">6.1.1.</span> Agrégation de plusieurs arbres</h4>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<p>
+Une forêt aléatoire est construite à partir de nombreux arbres de décision (généralement quelques centaines), et fournit un résultat moyenné à partir de tous ces arbres : c&rsquo;est une forme de <i>model averaging</i>.
+</p>
+
+<p>
+Mais dans la mesure où la construction d&rsquo;un arbre est purement déterministe, comment fait-on pour obtenir un forêt d&rsquo;arbres différents les uns des autres ?
+</p>
+</div>
+</section>
+<section id="slide-orged7125f">
+<h4 id="orged7125f"><span class="section-number-4">6.1.2.</span> Aperçu de l&rsquo;algorithme</h4>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<ul>
+<li>Pour chaque arbre de la forêt, on n&rsquo;utilise qu&rsquo;une fraction d&rsquo;individus (par exemple 1/5 ou 1/4, si le nombre total d&rsquo;individus est élevé) piochée <i>aléatoirement</i> dans les données.</li>
+<li>Pour chaque noeud des arbres, on peut également n&rsquo;utiliser qu&rsquo;une fraction (par exemple 1/3) des variables possibles. Ce paramètre est à optimiser.</li>
+<li>Les arbres sont généralement construits sans élagage, ou du moins, de façon à être volontairement un peu sur-ajustés : leur construction se poursuit simplement tant que les feuilles terminales ne sont &laquo;&nbsp;pas trop petites&nbsp;&raquo; (par exemple, au moins 5 individus par feuille).</li>
+<li>La prédiction finale à l&rsquo;issue de la procédure est obtenue (dans le cas d&rsquo;un arbre de régression) en moyennant les prédictions de tous les arbres de la forêt, ou bien (dans le cas d&rsquo;un arbre de classification) en retenant la prédiction la plus fréquente.</li>
+
+</ul>
+</div>
+</section>
+<section id="slide-orgfc5015f">
+<h4 id="orgfc5015f"><span class="section-number-4">6.1.3.</span> Points de vigilance</h4>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<ul>
+<li>L&rsquo;algorithme initial des forêts aléatoires ne tolère pas la présence de valeurs manquantes : une imputation doit être réalisée en amont de l&rsquo;analyse.</li>
+<li>Dans le cas d&rsquo;une forêt de classification (prédisant une variable qualitative), avoir des classes très déséquilibrées dans la variable réponse peut poser problème. Des solutions existent toutefois (<a href="#citeproc_bib_item_2">Chen et al., 2004</a>), et doivent impérativement être appliquées dans un tel cas.</li>
+
+</ul>
+</div>
+</section>
+</section>
+<section>
+<section id="slide-org9fa4691">
+<h3 id="org9fa4691"><span class="section-number-3">6.2.</span> Exemple d&rsquo;application</h3>
+<div class="outline-text-3" id="text-6-2">
+</div>
+</section>
+<section id="slide-org953021b">
+<h4 id="org953021b"><span class="section-number-4">6.2.1.</span> Construire une forêt</h4>
+<p>
+En partant du classique jeu de données <code>iris</code>, on peut construire une forêt aléatoire (constituée d&rsquo;arbres de classification) avec l&rsquo;instruction suivante :
+</p>
+
+<div class="org-src-container">
+
+<pre  class="src src-R"   ><code trim><span style="color: #673AB7;">library</span>(randomForest)
+foret <span style="color: #673AB7;">&lt;-</span> <span style="color: #263238; font-weight: bold;">randomForest</span>(
+    Species ~ .,
+    data = iris,
+    ntree = <span style="color: #673AB7;">999</span>,
+    importance = <span style="color: #673AB7;">TRUE</span>
+)
+<span style="color: #263238; font-weight: bold;">print</span>(foret) <span style="color: #90A4AE;"># </span><span style="color: #90A4AE;">r&#233;sum&#233; des r&#233;sultats de la for&#234;t al&#233;atoire</span>
+</code></pre>
+</div>
+
+<pre class="example" id="org4c3848c">
+
+Call:
+ randomForest(formula = Species ~ ., data = iris, ntree = 999,      importance = TRUE) 
+               Type of random forest: classification
+                     Number of trees: 999
+No. of variables tried at each split: 2
+
+        OOB estimate of  error rate: 4.67%
+Confusion matrix:
+           setosa versicolor virginica class.error
+setosa         50          0         0        0.00
+versicolor      0         47         3        0.06
+virginica       0          4        46        0.08
+</pre>
+</section>
+<section id="slide-orgd22ec0c">
+<h4 id="orgd22ec0c"><span class="section-number-4">6.2.2.</span> Optimiser les paramètres de la forêt</h4>
+<ul>
+<li>En faisant un simple <code>plot()</code> du modèle, on obtient un graphique donnant l&rsquo;évolution de l&rsquo;erreur de prédiction en fonction du nombre d&rsquo;arbre de la forêt.</li>
+<li>La fonction <code>tuneRF()</code> permet quant à elle d&rsquo;optimiser un paramètre important : le nombre de variables considérées à chaque split.</li>
+
+</ul>
+</section>
+<section id="slide-orgafdf5cf">
+<h4 id="orgafdf5cf"><span class="section-number-4">6.2.3.</span> Importance des variables (1)</h4>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<p>
+Les modèles de forêt aléatoire sont partiellement des &laquo;&nbsp;boîtes noires&nbsp;&raquo;, mais offrent des outils d&rsquo;interprétation. En particulier, on peut identifier facilement les variables contribuant le plus fortement au modèle.
+</p>
+
+<p>
+Pour cela, on calcule un <i>score d&rsquo;importance</i> pour chaque variable, basé sur une idée astucieuse. On permute aléatoirement les valeurs d&rsquo;une variable explicative, et si elle est importante dans le modèle, cela doit alors faire fortement décroître la précision des résultats.
+</p>
+
+<p>
+Les variables les plus importantes sont donc celles qui occasionnent la plus forte baisse de précision (<code>MeanDecreaseAccuracy</code>) lorsqu&rsquo;elles sont perturbées aléatoirement.
+</p>
+</div>
+</section>
+<section id="slide-org6a86b94">
+<h4 id="org6a86b94"><span class="section-number-4">6.2.4.</span> Importance des variables (2)</h4>
+<div class="org-src-container">
+
+<pre  class="src src-R"   ><code trim><span style="color: #90A4AE;">## </span><span style="color: #90A4AE;">Afficher les scores d'importance :
+</span><span style="color: #263238; font-weight: bold;">print</span>(foret$importance)
+</code></pre>
+</div>
+
+<div class="column" style="float:left; text-align:left; width: 100%">
+<p>
+On voit qu&rsquo;ici, ce sont les deux variables relatives aux pétales qui sont les plus importantes dans le modèle.
+</p>
+</div>
+</section>
+</section>
+<section>
+<section id="slide-orga0ca83d">
+<h2 id="orga0ca83d"><span class="section-number-2">7.</span> Forêts d&rsquo;arbres d&rsquo;inférence conditionnelle</h2>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<p>
+Une forêt d&rsquo;arbres d&rsquo;inférence conditionnelle est l&rsquo;équivalent des forêts aléatoires &laquo;&nbsp;classiques&nbsp;&raquo;, appliquées aux arbres d&rsquo;inférence conditionnelle.
+</p>
+</div>
+</section>
+<section id="slide-orga062950">
+<h4 id="orga062950"><span class="section-number-4">7.0.1.</span> Pratique avec R (1) : Construire la forêt</h4>
+<p>
+On peut utiliser par exemple la fonction <code>cforest()</code> du package <code>{partykit}</code> :
+</p>
+
+<div class="org-src-container">
+
+<pre  class="src src-R"   ><code trim><span style="color: #673AB7;">library</span>(partykit)
+cforet <span style="color: #673AB7;">&lt;-</span> <span style="color: #263238; font-weight: bold;">cforest</span>(species ~ bill_length_mm + bill_depth_mm +
+                      flipper_length_mm + body_mass_g + sex,
+                  data = penguins)
+</code></pre>
+</div>
+
+<p>
+Puis on peut comparer les valeurs prédites et les classes réelles, par exemple avec :
+</p>
+
+<div class="org-src-container">
+
+<pre  class="src src-R"   ><code trim><span style="color: #263238; font-weight: bold;">table</span>(R&#233;el = penguins$species,
+      Pr&#233;dit = cforet$fitted$<span style="color: #90A4AE;">"(response)"</span>)
+</code></pre>
+</div>
+
+<pre class="example">
+           Prédit
+Réel       Adelie Chinstrap Gentoo
+  Adelie       152         0      0
+  Chinstrap      0        68      0
+  Gentoo         0         0    124
+</pre>
+</section>
+<section id="slide-orgaa79bf2">
+<h4 id="orgaa79bf2"><span class="section-number-4">7.0.2.</span> Importance des variables (1)</h4>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<p>
+Les forêts aléatoires conditionnelles reprennent globalement la logique des scores d&rsquo;importance des forêts aléatoires &laquo;&nbsp;traditionnelles&nbsp;&raquo;.
+</p>
+
+<p>
+Seule une légère modification est apportée au calcul des scores d&rsquo;importance (<a href="#citeproc_bib_item_7">Strobl et al., 2008</a>). Par exemple, dans le cas de deux prédicteurs qualitatifs \(X_1\) et \(X_2\), les permutations aléatoires effectuées pour \(X_1\) sont effectuées conditionnellement à \(X_2\) : les valeurs de \(X_1\) sont permutées aléatoirement <i>à l&rsquo;intérieur de chaque niveau de \(X_2\)</i>, plutôt que globalement.
+</p>
+</div>
+</section>
+<section id="slide-org7e06850">
+<h4 id="org7e06850"><span class="section-number-4">7.0.3.</span> Importance des variables (2)</h4>
+<div class="org-src-container">
+
+<pre  class="src src-R"   ><code trim><span style="color: #90A4AE;">## </span><span style="color: #90A4AE;">Scores d'importance conditionnels :
+</span><span style="color: #263238; font-weight: bold;">varimp</span>(cforet, conditional = <span style="color: #673AB7;">TRUE</span>)
+</code></pre>
+</div>
+
+<pre class="example">
+bill_length_mm     bill_depth_mm flipper_length_mm       body_mass_g               sex 
+        2.7618525         0.3880622         0.3009558         0.1675204         0.1004135
+</pre>
+</section>
+</section>
+<section>
+<section id="slide-org5a630dc">
+<h2 id="org5a630dc">Références</h2>
+<div class="column" style="float:left; text-align:left; width: 100%">
+<style>.csl-entry{text-indent: -1.5em; margin-left: 1.5em;}</style><div class="csl-bib-body">
+  <div class="csl-entry"><a id="citeproc_bib_item_1"></a>Breiman, L., Friedman, J., Stone, C. J., &#38; Olshen, R. A. (1984). <i>Classification and Regression Trees</i>. Taylor &#38; Francis.</div>
+  <div class="csl-entry"><a id="citeproc_bib_item_2"></a>Chen, C., Liaw, A., &#38; Breiman, L. (2004). <i>Using Random Forest to Learn Imbalanced Data</i>.</div>
+  <div class="csl-entry"><a id="citeproc_bib_item_3"></a>Genuer, R., &#38; Poggi, J.-M. (2020). <i>Random Forests with R</i>. Springer International Publishing. <a href="https://doi.org/10.1007/978-3-030-56485-8">https://doi.org/10.1007/978-3-030-56485-8</a></div>
+  <div class="csl-entry"><a id="citeproc_bib_item_4"></a>Hothorn, T., Hornik, K., &#38; Zeileis, A. (2006). Unbiased Recursive Partitioning: A Conditional Inference Framework. <i>Journal of computational and graphical statistics</i>, <i>15</i>(3), 651–674. <a href="https://doi.org/10.1198/106186006X133933">https://doi.org/10.1198/106186006X133933</a></div>
+  <div class="csl-entry"><a id="citeproc_bib_item_5"></a>Levshina, N. (2020). Conditional Inference Trees and Random Forests. In M. Paquot &#38; S. T. Gries (Eds.), <i>A Practical Handbook of Corpus Linguistics</i> (pp. 611–643). Springer International Publishing. <a href="https://doi.org/10.1007/978-3-030-46216-1_25">https://doi.org/10.1007/978-3-030-46216-1_25</a></div>
+  <div class="csl-entry"><a id="citeproc_bib_item_6"></a>Loh, W.-Y. (2014). Fifty Years of Classification and Regression Trees. <i>International Statistical Review</i>, <i>82</i>(3), 329–348. <a href="https://doi.org/10.1111/insr.12016">https://doi.org/10.1111/insr.12016</a></div>
+  <div class="csl-entry"><a id="citeproc_bib_item_7"></a>Strobl, C., Boulesteix, A.-L., Kneib, T., Augustin, T., &#38; Zeileis, A. (2008). Conditional variable importance for random forests. <i>Bmc Bioinformatics</i>, <i>9</i>(1), 307. <a href="https://doi.org/10.1186/1471-2105-9-307">https://doi.org/10.1186/1471-2105-9-307</a></div>
+</div>
+</div>
+</section>
+</section>
+</div>
+</div>
+<p> Créé par Frédéric Santos </p>
+<script src="./reveal.js/dist/reveal.js"></script>
+<script src="./reveal.js/plugin/markdown/markdown.js"></script>
+<script src="./reveal.js/plugin/zoom/zoom.js"></script>
+<script src="./reveal.js/plugin/notes/notes.js"></script>
+
+
+<script>
+// Full list of configuration options available here:
+// https://github.com/hakimel/reveal.js#configuration
+Reveal.initialize({
+plugins: [RevealMarkdown, RevealZoom, RevealNotes],
+width:1650, height:950, margin: 0.1, minScale:0.2, maxScale:2.5, transition:'fade', slideNumber:'c/t'
+});
+
+</script>
+</body>
+</html>
